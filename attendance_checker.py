@@ -159,22 +159,48 @@ def _parse_subjects_from_rows(rows: list[list[str]]) -> list[SubjectAttendance]:
 
 
 def _navigate_to_attendance(page: Page) -> None:
-    """Try clicking an Attendance link/tab/button after login."""
+    """Close any Notice Board overlay and click the exact 'Attendance' tab."""
+    for close_sel in (
+        'button:has-text("Close notice board")',
+        'button[aria-label*="Close notice board" i]',
+        'button[aria-label="Close" i]',
+    ):
+        try:
+            btn = page.locator(close_sel)
+            if btn.count() > 0 and btn.first.is_visible():
+                btn.first.click(timeout=3000)
+                page.wait_for_timeout(500)
+                break
+        except Exception:
+            continue
+
+    # On RMJIT StudentDashboardV1, there is both an "Attendance Bronze" badge
+    # and the real tab button whose exact accessible name is "Attendance".
+    try:
+        exact_tab = page.get_by_role("button", name="Attendance", exact=True)
+        if exact_tab.count() > 0:
+            exact_tab.first.scroll_into_view_if_needed(timeout=5000)
+            exact_tab.first.click(timeout=5000)
+            page.wait_for_load_state("networkidle", timeout=15000)
+            page.wait_for_timeout(2000)
+            return
+    except Exception:
+        pass
+
     selectors = [
         'a:has-text("Attendance")',
-        'button:has-text("Attendance")',
-        '[role="menuitem"]:has-text("Attendance")',
         '[role="tab"]:has-text("Attendance")',
-        'nav >> text=/attendance/i',
-        'text=/^attendance$/i',
+        '[role="menuitem"]:has-text("Attendance")',
+        'nav >> text=/^attendance$/i',
     ]
     for sel in selectors:
         loc = page.locator(sel)
         try:
             if loc.count() > 0 and loc.first.is_visible():
+                loc.first.scroll_into_view_if_needed(timeout=5000)
                 loc.first.click(timeout=5000)
                 page.wait_for_load_state("networkidle", timeout=15000)
-                page.wait_for_timeout(1500)
+                page.wait_for_timeout(2000)
                 return
         except PlaywrightTimeoutError:
             continue
