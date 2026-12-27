@@ -243,17 +243,17 @@ def fetch_attendance() -> tuple[str, str]:
             subjects = _parse_subjects_from_rows(rows)
             body_text = re.sub(r"\n{3,}", "\n\n", page.inner_text("body").strip())
 
-            # Save debug artifacts if we couldn't parse structured attendance rows
-            if not subjects and not rows:
+            # Save debug artifacts if we couldn't parse structured attendance subjects
+            if not subjects:
                 page.screenshot(path=str(DEBUG_SCREENSHOT), full_page=True)
                 nav_items = page.eval_on_selector_all(
                     "a, button",
-                    "els => els.map(e => (e.innerText || e.getAttribute('aria-label') || '').trim() + (e.href ? ' -> ' + e.href : '')).filter(Boolean).slice(0, 60)",
+                    "els => els.map(e => (e.innerText || e.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim() + (e.href ? ' -> ' + e.href : '')).filter(Boolean).slice(0, 80)",
                 )
                 debug_dump = (
                     f"URL: {page.url}\n\n"
-                    f"--- BODY ---\n{body_text}\n\n"
-                    f"--- LINKS/BUTTONS ---\n" + "\n".join(nav_items)
+                    f"--- LINKS/BUTTONS ---\n" + "\n".join(nav_items) + "\n\n"
+                    f"--- BODY ---\n{body_text[:4000]}"
                 )
                 DEBUG_TEXT.write_text(debug_dump, encoding="utf-8")
 
