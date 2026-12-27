@@ -221,7 +221,23 @@ def fetch_attendance() -> tuple[str, str]:
                     "Check PORTAL_USER / PORTAL_PASS or inspect attendance_debug.png."
                 )
 
+            # Wait for the student profile/dashboard loader to disappear
+            for loader_text in ("Loading your dashboard", "FETCHING YOUR STUDENT PROFILE"):
+                try:
+                    loader = page.locator(f"text={loader_text}")
+                    if loader.count() > 0:
+                        loader.first.wait_for(state="hidden", timeout=30000)
+                except PlaywrightTimeoutError:
+                    pass
+                except Exception:
+                    pass
+
+            page.wait_for_load_state("networkidle", timeout=20000)
+            page.wait_for_timeout(2000)
+
             _navigate_to_attendance(page)
+            page.wait_for_load_state("networkidle", timeout=20000)
+            page.wait_for_timeout(1500)
 
             rows = _extract_from_tables(page)
             subjects = _parse_subjects_from_rows(rows)
@@ -230,7 +246,16 @@ def fetch_attendance() -> tuple[str, str]:
             # Save debug artifacts if we couldn't parse structured attendance rows
             if not subjects and not rows:
                 page.screenshot(path=str(DEBUG_SCREENSHOT), full_page=True)
-                DEBUG_TEXT.write_text(body_text, encoding="utf-8")
+                nav_items = page.eval_on_selector_all(
+                    "a, button",
+                    "els => els.map(e => (e.innerText || e.getAttribute('aria-label') || '').trim() + (e.href ? ' -> ' + e.href : '')).filter(Boolean).slice(0, 60)",
+                )
+                debug_dump = (
+                    f"URL: {page.url}\n\n"
+                    f"--- BODY ---\n{body_text}\n\n"
+                    f"--- LINKS/BUTTONS ---\n" + "\n".join(nav_items)
+                )
+                DEBUG_TEXT.write_text(debug_dump, encoding="utf-8")
 
             final_url = page.url
         finally:
