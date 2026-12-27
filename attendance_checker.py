@@ -340,6 +340,15 @@ def fetch_attendance() -> tuple[str, str]:
         plain = "\n".join(lines)
         return plain, f"<pre>{html.escape(plain)}</pre>"
 
+    # Cleanly extract RMJIT Attendance tab status when no table/subjects are present yet
+    marker_idx = body_text.find("Overall Attendance")
+    if marker_idx != -1:
+        section_text = body_text[marker_idx:].strip()
+        # Trim trailing "Notice Board" badge if present
+        section_text = re.sub(r"\n\d+\nNotice Board\s*$", "", section_text).strip()
+        plain = f"{header}\nPage: {final_url}\n\n{section_text}"
+        return plain, f"<h2>{html.escape(header)}</h2><pre>{html.escape(section_text)}</pre>"
+
     snippet = body_text[:2500] if body_text else "(empty page)"
     plain = (
         f"{header}\n"
