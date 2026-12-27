@@ -1,0 +1,48 @@
+name: Daily RMJIT Attendance Check
+
+on:
+  schedule:
+    # 12:30 UTC = 6:00 PM IST every day
+    - cron: "30 12 * * *"
+  workflow_dispatch: # Lets you trigger a test run manually
+
+jobs:
+  check-attendance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and Chromium
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+
+      - name: Run attendance checker
+        env:
+          PORTAL_URL: https://digitalcampus.rmjit.com/
+          PORTAL_USER: ${{ secrets.PORTAL_USER }}
+          PORTAL_PASS: ${{ secrets.PORTAL_PASS }}
+          TARGET_PERCENT: ${{ vars.TARGET_PERCENT || '75' }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python attendance_checker.py
+
+      - name: Upload debug screenshot (if created)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: attendance-debug
+          path: |
+            attendance_debug.png
+            attendance_debug.txt
+          if-no-files-found: ignore
+          retention-days: 3
